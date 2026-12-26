@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><defs>
+<radialGradient id="bg" cx=".7" cy=".45" r=".8"><stop offset="0" stop-color="#3a1d0c"/><stop offset=".5" stop-color="#14110f"/><stop offset="1" stop-color="#090b10"/></radialGradient>
+<radialGradient id="gl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff8a2a" stop-opacity=".75"/><stop offset="1" stop-color="#ff8a2a" stop-opacity="0"/></radialGradient>
+<linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc27a"/><stop offset="1" stop-color="#ff8a2a"/></linearGradient>
+<linearGradient id="l" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8661a"/><stop offset="1" stop-color="#8f3407"/></linearGradient>
+<linearGradient id="r" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b94a0e"/><stop offset="1" stop-color="#5c2004"/></linearGradient></defs>
+<rect width="1200" height="630" fill="url(#bg)"/>
+<g stroke="#fff" stroke-opacity=".05">
+<path d="M0 560H1200M0 500H1200M0 450H1200"/><path d="M600 420L-200 630M700 420L500 630M800 420L800 630M900 420L1100 630M1000 420L1400 630"/></g>
+<circle cx="860" cy="300" r="300" fill="url(#gl)"/>
+<g fill="none" stroke="#ffb066" stroke-opacity=".35"><circle cx="860" cy="300" r="230"/><circle cx="860" cy="300" r="270" stroke-dasharray="4 14"/></g>
+<g transform="translate(860 310)"><path d="M0-150 130-75V75L0 150-130 75V-75Z" fill="url(#l)"/><path d="M0-150 130-75 0 0-130-75Z" fill="url(#t)"/><path d="M0 0V150L130 75V-75Z" fill="url(#r)"/>
+<path d="M-64 -112 66 -37V20L-64 -55Z" fill="#fff" opacity=".07"/><path d="M0 0V150" stroke="#000" stroke-opacity=".35" stroke-width="3"/>
+<rect x="-26" y="38" width="52" height="40" rx="8" fill="#14110f" opacity=".75" transform="skewY(-30) translate(66 50)"/></g>
+<g fill="#ffd27a"><circle cx="640" cy="120" r="3"/><circle cx="1040" cy="150" r="4"/><circle cx="1090" cy="420" r="3"/><circle cx="700" cy="520" r="4"/><circle cx="560" cy="300" r="2"/><circle cx="1000" cy="520" r="2"/></g>
+<g font-family="Rajdhani,Arial,sans-serif" font-weight="700"><text x="80" y="270" font-size="120" fill="#f4f6fb">Skin<tspan fill="#ff8a2a">Forge</tspan></text>
+<text x="86" y="340" font-size="38" fill="#aab2c5" font-weight="500">Open crates. Win skins. Upgrade the odds.</text></g>
+<g font-family="Arial,sans-serif" font-size="22" fill="#ffc27a"><rect x="86" y="400" rx="22" width="250" height="44" fill="#ff8a2a" fill-opacity=".15" stroke="#ff8a2a" stroke-opacity=".5"/><text x="112" y="430">Free daily crate</text></g>
+</svg>

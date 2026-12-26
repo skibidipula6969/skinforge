@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin — SkinForge</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="logo" href="/">Skin<b>Forge</b>&nbsp;<span class="muted" style="font-size:1rem">Admin</span></a>
+  <div style="flex:1"></div><button class="ghost" id="logout" hidden>Log out</button>
+</div></header>
+<main class="wrap">
+  <div class="panel auth" id="loginBox"><h1>Admin</h1>
+    <div class="field"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password"></div>
+    <button class="btn" id="loginBtn">Enter</button></div>
+  <div id="app" hidden>
+    <div class="tabs" id="tabs">
+      <button class="chip on" data-t="purchases">Purchases</button><button class="chip" data-t="users">Players</button><button class="chip" data-t="news">News &amp; events</button><button class="chip" data-t="settings">Settings</button>
+    </div>
+    <div id="pane"></div>
+  </div>
+</main>
+<script src="/js/common.js"></script>
+<script src="/js/admin.js"></script>
+</body>
+</html>
