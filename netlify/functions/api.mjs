@@ -13,7 +13,7 @@ const RARITIES = [
 ];
 const EV_BASE = RARITIES.reduce((s, r) => s + (r.w / 100) * r.base, 0);
 const RETURN_RATE = 0.85; // average value of a Shard crate, as a share of its price
-const PREMIUM_TARGET = { elite: 500, diamond: 2200 }; // average value in Shards of the premium crates
+const PREMIUM_TARGET = { elite: 500, diamond: 2200, legend: 8000 }; // average value in Shards of the premium crates
 
 const GUNS = [["Rail Rifle", "rifle"], ["Vector SMG", "smg"], ["Pulse Pistol", "pistol"], ["Bolt Sniper", "sniper"], ["Hex Revolver", "pistol"],
   ["Storm Carbine", "rifle"], ["Arc Repeater", "rifle"], ["Nova Blaster", "smg"], ["Viper Auto", "pistol"], ["Longshot", "sniper"]];
@@ -37,13 +37,14 @@ const DEFS = [
   ...THEMES.map(([id, name, price, hue]) => ({ id, name, price, hue })),
   { id: "elite", name: "Premium Elite", real: "2.99 lei", price: 0, target: PREMIUM_TARGET.elite, hue: 25 },
   { id: "diamond", name: "Premium Diamond", real: "9.99 lei", price: 0, target: PREMIUM_TARGET.diamond, hue: 190 },
+  { id: "legend", name: "Premium Legend", real: "24.99 lei", price: 0, target: PREMIUM_TARGET.legend, hue: 48 },
   { id: "daily", name: "Daily Crate", price: 0, target: 60, hue: 22, daily: true },
 ];
 
 // Real-money crates: jackpot-heavy values (top rarities worth far more), average raised ~1.3x
 const BOOST = { common: 1.5, rare: 2.5, epic: 6, legendary: 18, mythic: 60 };
 const PREMIUM_KNIVES = ["Karambit", "Butterfly Knife", "Stiletto", "Bayonet", "Talon Knife", "Falchion", "Kukri", "Tanto", "Dagger", "Skinning Knife", "Ghost Blade"];
-const KNIFE_FLOOR = { elite: 10000, diamond: 25000 }; // value of the cheapest knife in each premium crate
+const KNIFE_FLOOR = { elite: 10000, diamond: 25000, legend: 80000 }; // value of the cheapest knife in each premium crate
 const CASES = DEFS.map((c, ci) => {
   const m = (c.target ?? c.price * RETURN_RATE) / EV_BASE;
   const word = c.name.split(" ")[c.real ? 1 : 0];
@@ -94,6 +95,8 @@ const DEFAULT_SETTINGS = {
   refReferrer: 100,
   refReferee: 100,
   refMax: 50,
+  prizeMin: 100000,
+  prizes: [10, 5, 3],
   packs: [
     { shards: 1000, price: "€5" }, { shards: 2500, price: "€10" },
     { shards: 7000, price: "€25" }, { shards: 16000, price: "€50" },
@@ -147,6 +150,18 @@ export default async (req) => {
     await putUser(u);
     return null;
   };
+  let lbCache = { t: 0, rows: [] };
+  const allPlayers = async () => {
+    if (Date.now() - lbCache.t < 45_000) return lbCache.rows;
+    const list = await store.list({ prefix: "user:" }), rows = [];
+    for (const k of list.blobs.slice(0, 500)) {
+      const u = await store.get(k.key, { type: "json" });
+      if (u) rows.push({ username: u.username, balance: u.balance, items: (u.inventory || []).length, vip: (u.vipUntil || 0) > Date.now() });
+    }
+    rows.sort((x, y) => y.balance - x.balance);
+    lbCache = { t: Date.now(), rows };
+    return rows;
+  };
   const getNews = async () => (await store.get("news", { type: "json" })) || { announcements: [], events: [] };
 
   async function authUser() {
@@ -169,7 +184,11 @@ export default async (req) => {
     if (a === "catalog" && m === "GET") return json(priced(await getSettings()));
     if (a === "settings" && m === "GET") {
       const s = await getSettings();
-      return json({ paypalLink: s.paypalLink, paysafeInfo: s.paysafeInfo, paysafeAccount: s.paysafeAccount, vip: s.vip, refReferrer: s.refReferrer, refReferee: s.refReferee, packs: s.packs, startBalance: s.startBalance });
+      return json({ paypalLink: s.paypalLink, paysafeInfo: s.paysafeInfo, paysafeAccount: s.paysafeAccount, vip: s.vip, refReferrer: s.refReferrer, refReferee: s.refReferee, prizeMin: s.prizeMin, prizes: s.prizes, packs: s.packs, startBalance: s.startBalance });
+    }
+    if (a === "leaderboard" && m === "GET") {
+      const s = await getSettings(), rows = await allPlayers();
+      return json({ min: s.prizeMin, prizes: s.prizes, top: rows.slice(0, 10).map((r) => ({ username: r.username, balance: r.balance, vip: r.vip, qualified: r.balance >= s.prizeMin })) });
     }
     if (a === "news" && m === "GET") {
       const n = await getNews(), now = Date.now();
@@ -235,6 +254,11 @@ export default async (req) => {
         p.handledAt = Date.now();
         await store.setJSON("purchases", list);
         return json({ ok: true });
+      }
+      if (b === "leaderboard" && m === "GET") {
+        lbCache.t = 0;
+        const s = await getSettings(), rows = await allPlayers();
+        return json({ min: s.prizeMin, prizes: s.prizes, top: rows.slice(0, 50).map((r) => ({ ...r, qualified: r.balance >= s.prizeMin })) });
       }
       if (b === "users" && m === "GET") {
         const list = await store.list({ prefix: "user:" });
@@ -328,7 +352,7 @@ export default async (req) => {
         if (link && !/^https:\/\//i.test(link)) return fail("PayPal link must start with https://");
         await store.setJSON("settings", {
           startBalance: Math.max(0, Math.min(1_000_000, Math.trunc(Number(d.startBalance)) || 0)),
-          paypalLink: link, paysafeInfo: clean(d.paysafeInfo, 1000), paysafeAccount: clean(d.paysafeAccount, 200), prices, vip, refReferrer: intIn(d.refReferrer, 100, 100000), refReferee: intIn(d.refReferee, 100, 100000), refMax: intIn(d.refMax, 50, 100000), packs: packs.length ? packs : DEFAULT_SETTINGS.packs,
+          paypalLink: link, paysafeInfo: clean(d.paysafeInfo, 1000), paysafeAccount: clean(d.paysafeAccount, 200), prices, vip, refReferrer: intIn(d.refReferrer, 100, 100000), refReferee: intIn(d.refReferee, 100, 100000), refMax: intIn(d.refMax, 50, 100000), prizeMin: intIn(d.prizeMin, 100000, 1_000_000_000), prizes: [0, 1, 2].map((i) => intIn((d.prizes || [])[i], [10, 5, 3][i], 100000)), packs: packs.length ? packs : DEFAULT_SETTINGS.packs,
         });
         return json({ ok: true });
       }

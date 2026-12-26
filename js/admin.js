@@ -16,7 +16,7 @@ $("#tabs").onclick = (e) => {
   const b = e.target.closest("[data-t]"); if (!b) return;
   tab = b.dataset.t; $$("#tabs .chip").forEach((x) => x.classList.toggle("on", x === b)); show();
 };
-const show = () => ({ purchases, users, settings, news }[tab])();
+const show = () => ({ purchases, users, settings, news, leaderboard }[tab])();
 
 async function purchases() {
   const [ov, list] = await Promise.all([A("/overview"), A("/purchases")]);
@@ -54,6 +54,17 @@ $("#pane").addEventListener("click", async (e) => {
 });
 
 let S_CRATES = null;
+async function leaderboard() {
+  const r = await A("/leaderboard"), q = r.top.filter((x) => x.qualified);
+  const pz = (i) => ["1st", "2nd", "3rd"][i] + " place: " + (r.prizes[i] ?? 0) + " EUR";
+  $("#pane").innerHTML = `<div class="panel"><h2>Weekly prize leaderboard</h2>
+  <p class="muted">Players need at least <b>${fmt(r.min)}</b> Shards to qualify. The 3 qualified players with the most Shards win. Check this on 7 Jan 2027 at 00:00 (7 days after 1 Jan 2027, 00:00).</p>
+  <h3 class="sub">Winners if it ended now</h3>
+  ${q.length ? `<div class="scrollbox"><table class="tbl"><tr><th>Prize</th><th>Player</th><th>Shards</th></tr>${q.slice(0, 3).map((x, i) => `<tr><td>${pz(i)}</td><td><b>${esc(x.username)}</b></td><td>${fmt(x.balance)}</td></tr>`).join("")}</table></div>` : '<p class="muted">No player has reached the minimum yet.</p>'}
+  <h3 class="sub">Top 50 by Shards</h3>
+  <div class="scrollbox"><table class="tbl"><tr><th>#</th><th>Player</th><th>Shards</th><th>Skins</th><th>Qualified</th></tr>${r.top.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.username)}${x.vip ? " (VIP)" : ""}</td><td>${fmt(x.balance)}</td><td>${x.items}</td><td>${x.qualified ? "yes" : "no"}</td></tr>`).join("")}</table></div>
+  <button class="btn alt sm" onclick="leaderboard()">Refresh</button></div>`;
+}
 async function users(q = "") {
   if (!S_CRATES) { try { S_CRATES = (await A("/settings")).crates.filter((c) => c.real); } catch (e) { S_CRATES = []; } }
   const list = await A("/users?q=" + encodeURIComponent(q));
@@ -87,6 +98,7 @@ async function settings() {
     <div class="field"><label for="vx">Description shown to players</label><textarea id="vx" style="min-height:70px">${esc(s.vip.perks)}</textarea></div></div>
   <div class="panel"><h2>New players</h2><div class="field"><label for="sb">Free Shards for new accounts</label><input id="sb" type="number" value="${esc(s.startBalance)}"></div>
     <div class="two"><div class="field"><label for="rr">Referral: Shards for the code owner</label><input id="rr" type="number" min="0" value="${esc(s.refReferrer)}"></div><div class="field"><label for="re">Referral: Shards for the new player</label><input id="re" type="number" min="0" value="${esc(s.refReferee)}"></div></div>
+    <div class="two"><div class="field"><label for="pm">Prize leaderboard: minimum Shards to qualify</label><input id="pm" type="number" min="0" value="${esc(s.prizeMin)}"></div><div class="field"><label>Prizes in EUR (1st / 2nd / 3rd)</label><div class="row"><input id="pz0" type="number" min="0" value="${esc(s.prizes[0])}"><input id="pz1" type="number" min="0" value="${esc(s.prizes[1])}"><input id="pz2" type="number" min="0" value="${esc(s.prizes[2])}"></div></div></div>
     <div class="field"><label for="rm">Max players per referral code</label><input id="rm" type="number" min="0" value="${esc(s.refMax)}"></div></div>
   <button class="btn" id="save">Save settings</button>`;
 }
@@ -94,7 +106,7 @@ async function saveSettings() {
   const packs = $$(".packrow").map((r) => ({ shards: $(".ps", r).value, price: $(".pp2", r).value }));
   const prices = Object.fromEntries($$(".cp").map((i) => [i.dataset.id, i.value]));
   try {
-    await A("/settings", { method: "PUT", body: { paypalLink: $("#pp").value, paysafeAccount: $("#pa").value, paysafeInfo: $("#ps").value, startBalance: $("#sb").value, refReferrer: $("#rr").value, refReferee: $("#re").value, refMax: $("#rm").value, packs, prices, vip: { enabled: $("#ve").checked, name: $("#vn").value, price: $("#vp").value, days: $("#vd").value, dailyShards: $("#vs").value, elite: $("#vel").value, diamond: $("#vdi").value, onceShards: $("#vos").value, onceElite: $("#voe").value, onceDiamond: $("#vod").value, perks: $("#vx").value } } });
+    await A("/settings", { method: "PUT", body: { paypalLink: $("#pp").value, paysafeAccount: $("#pa").value, paysafeInfo: $("#ps").value, startBalance: $("#sb").value, refReferrer: $("#rr").value, refReferee: $("#re").value, refMax: $("#rm").value, prizeMin: $("#pm").value, prizes: [$("#pz0").value, $("#pz1").value, $("#pz2").value], packs, prices, vip: { enabled: $("#ve").checked, name: $("#vn").value, price: $("#vp").value, days: $("#vd").value, dailyShards: $("#vs").value, elite: $("#vel").value, diamond: $("#vdi").value, onceShards: $("#vos").value, onceElite: $("#voe").value, onceDiamond: $("#vod").value, perks: $("#vx").value } } });
     toast("Settings saved");
   } catch (e) { toast(e.message, true); }
 }

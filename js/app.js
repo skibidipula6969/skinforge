@@ -81,11 +81,20 @@ function home() {
     ${S.me ? "" : '<a class="btn alt" href="#/login">Create free account</a>'}</div></div>
     <div class="hero-art"><img src="/banner.svg" alt="SkinForge" class="hero-img"></div>
   </section>
+  <div id="lb"></div>
   ${newsHTML()}
   ${[["Starter crates", (c) => c.price <= 300], ["Mid crates", (c) => c.price > 300 && c.price <= 2000], ["High roller crates", (c) => c.price > 2000]].map(([t, f]) => `<h2 class="sec">${t}</h2><div class="grid cases">${reg.filter(f).map(caseCard).join("")}</div>`).join("")}
   <h2 class="sec">Premium crates</h2>
   <p class="muted" style="margin:-8px 0 16px">Better odds of rare skins. Paid with real money, checked and delivered by the admin.</p>
   <div class="grid cases">${prem.map(caseCard).join("")}</div>`;
+  loadLb();
+}
+
+async function loadLb() {
+  let r; try { r = await api("/leaderboard"); } catch (e) { return; }
+  const el = $("#lb"); if (!el) return;
+  const medal = ["gold", "silver", "bronze"];
+  el.innerHTML = `<h2 class="sec">Leaderboard</h2><div class="lb"><div class="lbhead"><span>Weekly prizes for the 3 richest players: <b>\u20ac${r.prizes[0]}</b> / <b>\u20ac${r.prizes[1]}</b> / <b>\u20ac${r.prizes[2]}</b></span><span class="muted">Minimum ${fmt(r.min)} Shards to qualify</span></div>${r.top.length ? r.top.map((x, i) => `<div class="lbrow ${i < 3 ? medal[i] : ""}"><span class="rk">${i + 1}</span><span class="nm">${esc(x.username)}${x.vip ? ' <i class="vipbadge">VIP</i>' : ""}</span><span class="bal">${shards(x.balance)}</span></div>`).join("") : '<p class="muted" style="padding:14px">No players yet. Be the first.</p>'}</div>`;
 }
 
 function crateSVG(color) {
