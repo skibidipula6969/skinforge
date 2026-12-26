@@ -41,8 +41,9 @@ const DEFS = [
 ];
 
 // Real-money crates: jackpot-heavy values (top rarities worth far more), average raised ~1.3x
-const BOOST = { common: 0.5, rare: 0.7, epic: 1.5, legendary: 4, mythic: 10 };
-const BOOST_NORM = 1.3 / (RARITIES.reduce((s, r) => s + (r.w / 100) * r.base * BOOST[r.k], 0) / EV_BASE);
+const BOOST = { common: 1.5, rare: 2.5, epic: 6, legendary: 18, mythic: 60 };
+const PREMIUM_KNIVES = ["Karambit", "Butterfly Knife", "Stiletto", "Bayonet", "Talon Knife", "Falchion", "Kukri", "Tanto", "Dagger", "Skinning Knife", "Ghost Blade"];
+const KNIFE_FLOOR = { elite: 10000, diamond: 25000 }; // value of the cheapest knife in each premium crate
 const CASES = DEFS.map((c, ci) => {
   const m = (c.target ?? c.price * RETURN_RATE) / EV_BASE;
   const word = c.name.split(" ")[c.real ? 1 : 0];
@@ -52,13 +53,13 @@ const CASES = DEFS.map((c, ci) => {
     const n = LAYOUT.filter((x) => x === rk).length;
     const k = (seen[rk] = (seen[rk] ?? -1) + 1);
     const h = (c.hue + i * 19) % 360;
-    const [wname, shape] = rk === "mythic" ? [KNIVES[ci % KNIVES.length], "knife"] : GUNS[(ci * 3 + i * 7) % GUNS.length];
+    const [wname, shape] = c.real ? [PREMIUM_KNIVES[i % PREMIUM_KNIVES.length], "knife"] : rk === "mythic" ? [KNIVES[ci % KNIVES.length], "knife"] : GUNS[(ci * 3 + i * 7) % GUNS.length];
     return {
       id: `${c.id}-${rk}-${k}`,
       name: `${wname} | ${word} ${MODS[(i + ci) % MODS.length]}`,
       shape, pattern: PATTERNS[(i + ci) % 4], rarity: rk,
-      colors: [`hsl(${h},68%,52%)`, `hsl(${h},70%,20%)`, rk === "mythic" ? "hsl(46,95%,65%)" : `hsl(${(h + 35) % 360},85%,78%)`],
-      value: Math.max(1, Math.round(r.base * m * (c.real ? BOOST[rk] * BOOST_NORM : 1) * (0.85 + 0.1 * (k % 4)))),
+      colors: [`hsl(${h},68%,52%)`, `hsl(${h},70%,20%)`, rk === "mythic" || c.real ? "hsl(46,95%,65%)" : `hsl(${(h + 35) % 360},85%,78%)`],
+      value: c.real ? Math.round((KNIFE_FLOOR[c.id] * BOOST[rk] / BOOST.common) * (1 + 0.08 * k) / 10) * 10 : Math.max(1, Math.round(r.base * m * (0.85 + 0.1 * (k % 4)))),
       chance: +(r.w / n).toFixed(4),
     };
   });
