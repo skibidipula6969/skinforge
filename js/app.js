@@ -16,6 +16,18 @@ function tick(freq = 1100, dur = 0.03) {
     o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
   } catch (e) {}
 }
+function tone(f0, f1, dur, type = "sine", vol = 0.06, delay = 0) {
+  if (muted()) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur + 0.05);
+  } catch (e) {}
+}
+const winSound = () => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f * 1.01, 0.35, "triangle", 0.07, i * 0.09)); tone(130, 260, 0.6, "sawtooth", 0.03, 0); };
+const loseSound = () => { tone(380, 70, 0.7, "sawtooth", 0.06); tone(190, 45, 0.9, "square", 0.04, 0.1); };
 const chime = (r) => { const base = { common: 520, rare: 620, epic: 740, legendary: 880, mythic: 1040 }[r] || 600; [0, 1, 2].forEach((i) => setTimeout(() => tick(base * (1 + i * 0.25), 0.12), i * 110)); };
 
 /* ---------- header ---------- */
@@ -279,7 +291,7 @@ function targetsHTML() {
 function ringHTML(chance, tgt) {
   const C = 2 * Math.PI * 70;
   const ticks = Array.from({ length: 40 }, (_, i) => `<line x1="90" y1="3" x2="90" y2="${i % 5 === 0 ? 11 : 7}" stroke="rgba(255,255,255,.28)" transform="rotate(${i * 9} 90 90)"/>`).join("");
-  return `<div class="ringbox" id="ring"><svg viewBox="0 0 180 180">${ticks}<circle cx="90" cy="90" r="70" fill="none" stroke="rgba(255,84,104,.38)" stroke-width="14"/><circle cx="90" cy="90" r="70" fill="none" stroke="#2ecc71" stroke-width="14" stroke-linecap="butt" stroke-dasharray="${(chance * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 90 90)"/><g id="needle" style="transform-origin:90px 90px"><path d="M90 2 L98 28 L82 28Z" fill="#fff"/></g></svg><div class="rtxt"><div class="rskin">${tgt ? skinSVG(tgt) : ""}</div><b>${(chance * 100).toFixed(2)}%</b><span>chance to win</span></div></div>`;
+  return `<div class="ringbox" id="ring"><div class="halo"></div><svg viewBox="0 0 180 180"><defs><linearGradient id="wg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7dffb0"/><stop offset="1" stop-color="#1fae5c"/></linearGradient><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a8a"/><stop offset="1" stop-color="#9c1f33"/></linearGradient><linearGradient id="nd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffb066"/></linearGradient></defs><circle cx="90" cy="90" r="86" fill="none" stroke="rgba(255,255,255,.08)"/><circle cx="90" cy="90" r="80" fill="rgba(0,0,0,.35)" stroke="rgba(255,255,255,.1)"/>${ticks}<circle cx="90" cy="90" r="70" fill="none" stroke="url(#lg)" stroke-opacity=".55" stroke-width="14"/><circle cx="90" cy="90" r="70" fill="none" stroke="url(#wg)" stroke-width="14" stroke-linecap="butt" stroke-dasharray="${(chance * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 90 90)"/><circle cx="90" cy="90" r="61" fill="none" stroke="rgba(255,255,255,.08)"/><g id="needle" style="transform-origin:90px 90px"><path d="M90 1 L97 27 L83 27Z" fill="url(#nd)" stroke="rgba(0,0,0,.4)" stroke-width=".6"/><circle cx="90" cy="30" r="2.2" fill="#ff8a2a"/></g></svg><div class="rtxt"><div class="rskin">${tgt ? skinSVG(tgt) : ""}</div><b>${(chance * 100).toFixed(2)}%</b><span>chance to win</span></div><div class="fx" id="fx"></div></div>`;
 }
 function upgradePage() {
   if (!S.me) { view().innerHTML = needLogin(); return; }
@@ -309,6 +321,16 @@ function pickMult(m) {
   if (!c) return toast("No skin found for that multiplier.", true);
   U.target = c.id; upgradePage();
 }
+function burst(ok) {
+  const fx = $("#fx"); if (!fx) return;
+  const cols = ok ? ["#7dffb0", "#ffd54a", "#ff8a2a", "#fff", "#3bd1ff"] : ["#ff5468", "#9c1f33", "#555"];
+  for (let i = 0; i < (ok ? 46 : 22); i++) {
+    const p = document.createElement("i"), ang = Math.random() * 6.283, d = (ok ? 90 : 60) + Math.random() * 130;
+    p.style.cssText = `--x:${Math.cos(ang) * d}px;--y:${Math.sin(ang) * d + (ok ? 0 : 40)}px;--r:${Math.random() * 720 - 360}deg;background:${cols[i % cols.length]};animation-delay:${Math.random() * 0.12}s`;
+    fx.appendChild(p);
+  }
+  setTimeout(() => (fx.innerHTML = ""), 1800);
+}
 async function doUpgrade() {
   if (U.spinning) return;
   U.spinning = true;
@@ -316,14 +338,25 @@ async function doUpgrade() {
   try { r = await api("/upgrade", { method: "POST", body: { uids: [...U.sel], target: U.target } }); }
   catch (e) { U.spinning = false; return toast(e.message, true); }
   $("[data-act=upgrade-go]").disabled = true;
-  const n = $("#needle");
-  n.style.transition = "transform 4.8s cubic-bezier(.1,.7,.1,1)"; void n.offsetWidth;
-  n.style.transform = `rotate(${5 * 360 + r.roll * 360}deg)`;
-  const iv = setInterval(() => tick(900, 0.02), 170);
-  await new Promise((res) => setTimeout(res, 5100));
-  clearInterval(iv);
-  $("#ring")?.classList.add(r.win ? "won" : "lost");
-  await new Promise((res) => setTimeout(res, 700));
+  const ring = $("#ring"), n = $("#needle");
+  ring.classList.add("spinning");
+  tone(180, 900, 1.2, "sawtooth", 0.025);
+  const total = 5 * 360 + r.roll * 360, DUR = 5200, t0 = performance.now();
+  let last = 0;
+  await new Promise((res) => {
+    const frame = (now) => {
+      const k = Math.min(1, (now - t0) / DUR), e = 1 - Math.pow(1 - k, 4), ang = total * e;
+      n.style.transform = `rotate(${ang}deg)`;
+      const step = Math.floor(ang / 9);
+      if (step !== last) { last = step; tick(700 + 500 * (1 - k), 0.025); }
+      k < 1 ? requestAnimationFrame(frame) : res();
+    };
+    requestAnimationFrame(frame);
+  });
+  ring.classList.remove("spinning");
+  ring.classList.add(r.win ? "won" : "lost");
+  burst(r.win); r.win ? winSound() : loseSound();
+  await new Promise((res) => setTimeout(res, r.win ? 1300 : 1000));
   S.me.inventory = S.me.inventory.filter((e) => !r.spent.includes(e.uid));
   if (r.entry) S.me.inventory.push(r.entry);
   U.hist.unshift({ win: r.win, name: r.item.name, chance: r.chance }); U.hist = U.hist.slice(0, 10);
@@ -377,11 +410,13 @@ function vipPage() {
   const dt = (t) => new Date(t).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
   const tm = (t) => new Date(t).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
   const rewards = [v.dailyShards ? shards(v.dailyShards) : "", ...Object.entries(v.dailyCrates || {}).filter(([, n]) => n > 0).map(([id, n]) => `${n} × ${esc(S.catalog.find((c) => c.id === id)?.name || id)}`)].filter(Boolean);
+  const once = [v.onceShards ? shards(v.onceShards) : "", ...Object.entries(v.onceCrates || {}).filter(([, n]) => n > 0).map(([id, n]) => `${n} × ${esc(S.catalog.find((c) => c.id === id)?.name || id)}`)].filter(Boolean);
+  const onceHTML = once.length ? `<p class="muted">One-time bonus with each purchase: <b>${once.join(" + ")}</b>${active && me.vipBonus ? " (waiting for your next claim)" : ""}</p>` : "";
   const how = shopMethod === "paypal"
     ? (st.paypalLink ? `<p>Send <b>${esc(v.price)}</b> to the PayPal link below. Write your username <b>${esc(me?.username || "")}</b> in the payment note.</p><a class="btn" target="_blank" rel="noopener" href="${esc(st.paypalLink)}">Open PayPal</a>` : '<p class="muted">PayPal payments are not set up yet.</p>')
     : (st.paysafeAccount || st.paysafeInfo ? `<p>Send <b>${esc(v.price)}</b> to this Paysafe account:</p>${st.paysafeAccount ? `<div class="acct"><code>${esc(st.paysafeAccount)}</code><button class="btn sm alt" data-act="copy" data-v="${esc(st.paysafeAccount)}">Copy</button></div>` : ""}${st.paysafeInfo ? `<p class="pre muted">${esc(st.paysafeInfo)}</p>` : ""}` : '<p class="muted">Paysafe payments are not set up yet.</p>');
   view().innerHTML = `
-  <div class="panel vip"><span class="eyebrow">Subscription</span><h1>${esc(v.name)}</h1><p class="muted">${esc(v.perks)}</p>
+  <div class="panel vip"><span class="eyebrow">Subscription</span><h1>${esc(v.name)}</h1><p class="muted">${esc(v.perks)}</p>${onceHTML}
     <h2 class="sec" style="margin-top:18px">Every day you get</h2>
     <div class="rewards">${rewards.map((r) => `<div class="rw">${r}</div>`).join("") || '<span class="muted">Rewards are not set yet.</span>'}</div>
     <p style="margin-top:16px"><b>${esc(v.price)}</b> · ${v.days} days of VIP</p></div>

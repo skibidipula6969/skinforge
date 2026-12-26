@@ -35,6 +35,15 @@ $("#pane").addEventListener("click", async (e) => {
     if (!amount) return toast("Enter an amount (negative removes).", true);
     try { const r = await A("/users/" + encodeURIComponent(g.dataset.grant), { method: "POST", body: { amount } }); toast(`New balance: ${fmt(r.balance)}`); users(); } catch (er) { toast(er.message, true); }
   }
+  const gc = e.target.closest("[data-gcrate]"); if (gc) {
+    const n = gc.dataset.gcrate, cid = $(`[data-cid="${n}"]`).value, count = Number($(`[data-cn="${n}"]`).value) || 1;
+    try { const r = await A("/users/" + encodeURIComponent(n), { method: "POST", body: { crateId: cid, count } }); toast(`Crate sent. ${n} now has ${r.crates} unopened.`); users(); } catch (er) { toast(er.message, true); }
+  }
+  const gv = e.target.closest("[data-gvip]"); if (gv) {
+    const n = gv.dataset.gvip, days = Number($(`[data-vd="${n}"]`).value);
+    if (!days) return toast("Enter VIP days (negative removes).", true);
+    try { await A("/users/" + encodeURIComponent(n), { method: "POST", body: { vipDays: days } }); toast("VIP updated"); users(); } catch (er) { toast(er.message, true); }
+  }
   const d = e.target.closest("[data-del]"); if (d) {
     if (d.dataset.sure !== "1") { d.dataset.sure = "1"; d.textContent = "Sure?"; return; }
     try { await A("/users/" + encodeURIComponent(d.dataset.del), { method: "DELETE" }); toast("Player deleted"); users(); } catch (er) { toast(er.message, true); }
@@ -44,12 +53,16 @@ $("#pane").addEventListener("click", async (e) => {
   const rm = e.target.closest("[data-rm]"); if (rm) rm.closest(".packrow").remove();
 });
 
+let S_CRATES = null;
 async function users(q = "") {
+  if (!S_CRATES) { try { S_CRATES = (await A("/settings")).crates.filter((c) => c.real); } catch (e) { S_CRATES = []; } }
   const list = await A("/users?q=" + encodeURIComponent(q));
   $("#pane").innerHTML = `<div class="panel"><div class="field"><label for="q">Search player</label><input id="q" value="${esc(q)}" placeholder="username"></div></div>
-  <div class="panel scroll">${list.length ? `<table class="tbl"><thead><tr><th>Player</th><th>Shards</th><th>Skins</th><th>Opened</th><th>Joined</th><th>Add / remove Shards</th><th></th></tr></thead><tbody>
+  <div class="panel scroll">${list.length ? `<table class="tbl"><thead><tr><th>Player</th><th>Shards</th><th>Skins</th><th>Opened</th><th>Joined</th><th>Add / remove Shards</th><th>Give premium crate</th><th>VIP (days)</th><th></th></tr></thead><tbody>
   ${list.map((u) => `<tr><td>${esc(u.username)}</td><td>${shards(u.balance)}</td><td>${u.items}</td><td>${u.stats?.opened ?? 0}</td><td>${ago(u.createdAt)}</td>
   <td><div class="row"><input style="width:110px" type="number" data-amt="${esc(u.username)}" placeholder="500"><button class="btn sm" data-grant="${esc(u.username)}">Apply</button></div></td>
+  <td><div class="row"><select data-cid="${esc(u.username)}">${(S_CRATES || []).map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select><input style="width:60px" type="number" min="1" max="50" value="1" data-cn="${esc(u.username)}"><button class="btn sm" data-gcrate="${esc(u.username)}">Give</button></div><div class="muted">${u.crates || 0} unopened</div></td>
+  <td><div class="row"><input style="width:80px" type="number" data-vd="${esc(u.username)}" placeholder="7"><button class="btn sm" data-gvip="${esc(u.username)}">Apply</button></div><div class="muted">${u.vipUntil > Date.now() ? "VIP until " + new Date(u.vipUntil).toLocaleDateString("en-GB") : "not VIP"}</div></td>
   <td><button class="btn sm danger" data-del="${esc(u.username)}">Delete</button></td></tr>`).join("")}</tbody></table>` : '<p class="muted">No players found.</p>'}</div>`;
   $("#q").onkeydown = (e) => { if (e.key === "Enter") users(e.target.value); };
 }
@@ -69,6 +82,8 @@ async function settings() {
     <div class="two"><div class="field"><label for="vn">Name</label><input id="vn" value="${esc(s.vip.name)}"></div><div class="field"><label for="vp">Price text (e.g. 19.99 lei / week)</label><input id="vp" value="${esc(s.vip.price)}"></div></div>
     <div class="two"><div class="field"><label for="vd">Days of VIP per purchase</label><input id="vd" type="number" min="1" value="${esc(s.vip.days)}"></div><div class="field"><label for="vs">Daily Shards</label><input id="vs" type="number" min="0" value="${esc(s.vip.dailyShards)}"></div></div>
     <div class="two"><div class="field"><label for="vel">Daily Premium Elite crates</label><input id="vel" type="number" min="0" max="20" value="${esc(s.vip.dailyCrates?.elite ?? 0)}"></div><div class="field"><label for="vdi">Daily Premium Diamond crates</label><input id="vdi" type="number" min="0" max="20" value="${esc(s.vip.dailyCrates?.diamond ?? 0)}"></div></div>
+    <p class="muted">One-time bonus: given once, with the first claim after each VIP purchase (not every day).</p>
+    <div class="two"><div class="field"><label for="vos">One-time Shards</label><input id="vos" type="number" min="0" value="${esc(s.vip.onceShards ?? 0)}"></div><div class="field"><label for="voe">One-time Premium Elite crates</label><input id="voe" type="number" min="0" max="20" value="${esc(s.vip.onceCrates?.elite ?? 0)}"></div><div class="field"><label for="vod">One-time Premium Diamond crates</label><input id="vod" type="number" min="0" max="20" value="${esc(s.vip.onceCrates?.diamond ?? 0)}"></div></div>
     <div class="field"><label for="vx">Description shown to players</label><textarea id="vx" style="min-height:70px">${esc(s.vip.perks)}</textarea></div></div>
   <div class="panel"><h2>New players</h2><div class="field"><label for="sb">Free Shards for new accounts</label><input id="sb" type="number" value="${esc(s.startBalance)}"></div>
     <div class="two"><div class="field"><label for="rr">Referral: Shards for the code owner</label><input id="rr" type="number" min="0" value="${esc(s.refReferrer)}"></div><div class="field"><label for="re">Referral: Shards for the new player</label><input id="re" type="number" min="0" value="${esc(s.refReferee)}"></div></div>
@@ -79,7 +94,7 @@ async function saveSettings() {
   const packs = $$(".packrow").map((r) => ({ shards: $(".ps", r).value, price: $(".pp2", r).value }));
   const prices = Object.fromEntries($$(".cp").map((i) => [i.dataset.id, i.value]));
   try {
-    await A("/settings", { method: "PUT", body: { paypalLink: $("#pp").value, paysafeAccount: $("#pa").value, paysafeInfo: $("#ps").value, startBalance: $("#sb").value, refReferrer: $("#rr").value, refReferee: $("#re").value, refMax: $("#rm").value, packs, prices, vip: { enabled: $("#ve").checked, name: $("#vn").value, price: $("#vp").value, days: $("#vd").value, dailyShards: $("#vs").value, elite: $("#vel").value, diamond: $("#vdi").value, perks: $("#vx").value } } });
+    await A("/settings", { method: "PUT", body: { paypalLink: $("#pp").value, paysafeAccount: $("#pa").value, paysafeInfo: $("#ps").value, startBalance: $("#sb").value, refReferrer: $("#rr").value, refReferee: $("#re").value, refMax: $("#rm").value, packs, prices, vip: { enabled: $("#ve").checked, name: $("#vn").value, price: $("#vp").value, days: $("#vd").value, dailyShards: $("#vs").value, elite: $("#vel").value, diamond: $("#vdi").value, onceShards: $("#vos").value, onceElite: $("#voe").value, onceDiamond: $("#vod").value, perks: $("#vx").value } } });
     toast("Settings saved");
   } catch (e) { toast(e.message, true); }
 }

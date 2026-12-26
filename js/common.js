@@ -57,14 +57,21 @@ function skinSVG(it) {
   else if (it.pattern === "dots") pat = Array.from({ length: 60 }, (_, i) => `<circle cx="${(i % 12) * 20 + (Math.floor(i / 12) % 2) * 10 + 6}" cy="${Math.floor(i / 12) * 20 + 10}" r="3.2" fill="${esc(c)}" opacity=".7"/>`).join("");
   else if (it.pattern === "camo") pat = Array.from({ length: 22 }, (_, i) => `<ellipse cx="${(i * 47) % 240}" cy="${(i * 31) % 100}" rx="${10 + (i % 4) * 5}" ry="${6 + (i % 3) * 4}" fill="${esc(c)}" opacity=".55" transform="rotate(${i * 37} ${(i * 47) % 240} ${(i * 31) % 100})"/>`).join("");
   const wear = Array.from({ length: 9 }, (_, i) => `<line x1="${20 + i * 24}" y1="${30 + (i * 13) % 30}" x2="${26 + i * 24}" y2="${34 + (i * 13) % 30}"/>`).join("");
+  const speck = Array.from({ length: 70 }, (_, i) => `<circle cx="${(i * 53) % 240}" cy="${(i * 29) % 100}" r="${0.5 + (i % 3) * 0.35}"/>`).join("");
+  const vents = Array.from({ length: 8 }, (_, i) => `<line x1="${100 + i * 5}" y1="0" x2="${100 + i * 5}" y2="100"/>`).join("");
+  const bolts = [[70, 40], [120, 38], [160, 44]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.4"/>`).join("");
   return `<svg class="skin" viewBox="0 0 240 100" aria-hidden="true"><defs>
     <linearGradient id="g${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${esc(a)}"/><stop offset=".6" stop-color="${esc(b)}"/><stop offset="1" stop-color="${esc(b)}"/></linearGradient>
     <linearGradient id="m${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b4bcc9"/><stop offset=".45" stop-color="#4b5260"/><stop offset="1" stop-color="#15181f"/></linearGradient>
     <linearGradient id="k${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#454b57"/><stop offset="1" stop-color="#0d0f14"/></linearGradient>
     <linearGradient id="s${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
-    <clipPath id="c${n}">${P("body")}</clipPath><clipPath id="a${n}">${P("body")}${P("metal")}${P("grip")}</clipPath></defs>
-    <g stroke="rgba(0,0,0,.65)" stroke-width=".9" stroke-linejoin="round"><g fill="url(#k${n})">${P("grip")}</g><g fill="url(#m${n})">${P("metal")}</g><g fill="url(#g${n})">${P("body")}</g></g>
+    <clipPath id="c${n}">${P("body")}</clipPath><clipPath id="a${n}">${P("body")}${P("metal")}${P("grip")}</clipPath><clipPath id="vc${n}">${P("metal")}</clipPath><filter id="d${n}" x="-5%" y="-10%" width="110%" height="130%"><feDropShadow dx="0" dy="2.2" stdDeviation="2" flood-color="#000" flood-opacity=".55"/></filter></defs>
+    <g filter="url(#d${n})" stroke="rgba(0,0,0,.65)" stroke-width=".9" stroke-linejoin="round"><g fill="url(#k${n})">${P("grip")}</g><g fill="url(#m${n})">${P("metal")}</g><g fill="url(#g${n})">${P("body")}</g></g>
     <g clip-path="url(#c${n})">${pat}<g stroke="#fff" stroke-opacity=".16" stroke-width=".8">${wear}</g></g>
+    <g clip-path="url(#c${n})"><g fill="#fff" fill-opacity=".1">${speck}</g><path d="M0 0H240" stroke="#fff" stroke-opacity=".0"/></g>
+    <g clip-path="url(#a${n})" fill="none"><g stroke="#000" stroke-opacity=".5" stroke-width=".7">${P("body").replace(/<path d="([^"]+)"\/>/g, '<path d="$1" transform="translate(0 1.2)"/>')}</g><g stroke="#fff" stroke-opacity=".38" stroke-width=".8">${P("body")}</g><g stroke="#fff" stroke-opacity=".25" stroke-width=".6">${P("metal")}</g></g>
+    <g clip-path="url(#vc${n})" stroke="#000" stroke-opacity=".5" stroke-width=".6">${vents}</g>
+    <g fill="#e8edf6" fill-opacity=".55">${bolts}</g>
     <g fill="rgba(0,0,0,.45)">${P("dark")}</g><g fill="rgba(255,255,255,.4)">${P("light")}</g>
     <g clip-path="url(#a${n})"><rect width="240" height="100" fill="url(#s${n})"/></g></svg>`;
 }

@@ -40,6 +40,9 @@ const DEFS = [
   { id: "daily", name: "Daily Crate", price: 0, target: 60, hue: 22, daily: true },
 ];
 
+// Real-money crates: jackpot-heavy values (top rarities worth far more), average raised ~1.3x
+const BOOST = { common: 0.5, rare: 0.7, epic: 1.5, legendary: 4, mythic: 10 };
+const BOOST_NORM = 1.3 / (RARITIES.reduce((s, r) => s + (r.w / 100) * r.base * BOOST[r.k], 0) / EV_BASE);
 const CASES = DEFS.map((c, ci) => {
   const m = (c.target ?? c.price * RETURN_RATE) / EV_BASE;
   const word = c.name.split(" ")[c.real ? 1 : 0];
@@ -55,7 +58,7 @@ const CASES = DEFS.map((c, ci) => {
       name: `${wname} | ${word} ${MODS[(i + ci) % MODS.length]}`,
       shape, pattern: PATTERNS[(i + ci) % 4], rarity: rk,
       colors: [`hsl(${h},68%,52%)`, `hsl(${h},70%,20%)`, rk === "mythic" ? "hsl(46,95%,65%)" : `hsl(${(h + 35) % 360},85%,78%)`],
-      value: Math.max(1, Math.round(r.base * m * (0.85 + 0.1 * (k % 4)))),
+      value: Math.max(1, Math.round(r.base * m * (c.real ? BOOST[rk] * BOOST_NORM : 1) * (0.85 + 0.1 * (k % 4)))),
       chance: +(r.w / n).toFixed(4),
     };
   });
@@ -86,7 +89,7 @@ const DEFAULT_SETTINGS = {
   paysafeInfo: "",
   paysafeAccount: "",
   prices: {},
-  vip: { enabled: true, name: "SkinForge VIP", price: "19.99 lei / week", days: 7, dailyShards: 150, dailyCrates: { elite: 0, diamond: 0 }, perks: "Claim your VIP rewards every day while your subscription is active." },
+  vip: { enabled: true, name: "SkinForge VIP", price: "19.99 lei / week", days: 7, dailyShards: 150, dailyCrates: { elite: 0, diamond: 0 }, onceShards: 0, onceCrates: { elite: 1, diamond: 0 }, perks: "Claim your VIP rewards every day while your subscription is active." },
   refReferrer: 100,
   refReferee: 100,
   refMax: 50,
@@ -154,7 +157,7 @@ export default async (req) => {
   }
   const view = (u) => ({
     username: u.username, balance: u.balance, inventory: u.inventory, lastDaily: u.lastDaily || 0,
-    nextDailyAt: (u.lastDaily || 0) + DAY, stats: u.stats, crates: u.crates || [], claims: u.claims || {}, vipUntil: u.vipUntil || 0, nextVipAt: (u.lastVip || 0) + DAY,
+    nextDailyAt: (u.lastDaily || 0) + DAY, stats: u.stats, crates: u.crates || [], claims: u.claims || {}, vipUntil: u.vipUntil || 0, nextVipAt: (u.lastVip || 0) + DAY, vipBonus: !!u.vipBonus,
     refCode: u.refCode || "", refUses: u.refUses || 0, refEarned: u.refEarned || 0, referredBy: u.referredBy || "",
   });
 
@@ -223,7 +226,7 @@ export default async (req) => {
           const u = await getUser(p.username);
           if (!u) return fail("User no longer exists.");
           if (p.kind === "crate") { u.crates = u.crates || []; u.crates.push({ uid: randomBytes(6).toString("hex"), caseId: p.caseId }); }
-          else if (p.kind === "vip") { const vp = (await getSettings()).vip; u.vipUntil = Math.max(Date.now(), u.vipUntil || 0) + vp.days * DAY; }
+          else if (p.kind === "vip") { const vp = (await getSettings()).vip; u.vipUntil = Math.max(Date.now(), u.vipUntil || 0) + vp.days * DAY; u.vipBonus = true; }
           else u.balance += p.shards;
           await putUser(u); p.status = "approved";
         } else if (d.action === "reject") p.status = "rejected";
@@ -239,7 +242,7 @@ export default async (req) => {
         for (const k of list.blobs.slice(0, 300)) {
           const u = await store.get(k.key, { type: "json" });
           if (u && (!q || nameKey(u.username).includes(q)))
-            users.push({ username: u.username, balance: u.balance, items: u.inventory.length, createdAt: u.createdAt, stats: u.stats });
+            users.push({ username: u.username, balance: u.balance, items: u.inventory.length, crates: (u.crates || []).length, vipUntil: u.vipUntil || 0, createdAt: u.createdAt, stats: u.stats });
         }
         return json(users.sort((x, y) => y.createdAt - x.createdAt));
       }
@@ -247,6 +250,25 @@ export default async (req) => {
         const d = await body();
         const u = await getUser(c);
         if (!u) return fail("User not found.", 404);
+        if (d.crateId) {
+          const cs = CASES.find((x) => x.id === d.crateId && x.real);
+          const n = Math.trunc(Number(d.count));
+          if (!cs) return fail("Choose a premium crate.");
+          if (!Number.isFinite(n) || n < 1 || n > 50) return fail("Count must be 1-50.");
+          u.crates = u.crates || [];
+          for (let i = 0; i < n; i++) u.crates.push({ uid: randomBytes(6).toString("hex"), caseId: cs.id });
+          await putUser(u);
+          return json({ ok: true, crates: u.crates.length });
+        }
+        if (d.vipDays !== undefined) {
+          const n = Math.trunc(Number(d.vipDays));
+          if (!Number.isFinite(n) || n === 0 || Math.abs(n) > 3650) return fail("Enter VIP days (negative removes).");
+          const now = Date.now();
+          u.vipUntil = n > 0 ? Math.max(now, u.vipUntil || 0) + n * DAY : Math.max(0, (u.vipUntil || 0) + n * DAY);
+          if (n > 0) u.vipBonus = true;
+          await putUser(u);
+          return json({ ok: true, vipUntil: u.vipUntil });
+        }
         const amt = Math.trunc(Number(d.amount));
         if (!Number.isFinite(amt) || Math.abs(amt) > 10_000_000) return fail("Invalid amount.");
         u.balance = Math.max(0, u.balance + amt);
@@ -298,7 +320,9 @@ export default async (req) => {
           enabled: !!v.enabled, name: clean(v.name, 40) || "SkinForge VIP", price: clean(v.price, 40) || "19.99 lei / week",
           days: Math.max(1, Math.min(365, Math.trunc(Number(v.days)) || 7)),
           dailyShards: Math.max(0, Math.min(1_000_000, Math.trunc(Number(v.dailyShards)) || 0)),
-          dailyCrates: { elite: cnt(v.elite), diamond: cnt(v.diamond) }, perks: clean(v.perks, 500),
+          dailyCrates: { elite: cnt(v.elite), diamond: cnt(v.diamond) },
+          onceShards: Math.max(0, Math.min(1_000_000, Math.trunc(Number(v.onceShards)) || 0)),
+          onceCrates: { elite: cnt(v.onceElite), diamond: cnt(v.onceDiamond) }, perks: clean(v.perks, 500),
         };
         if (link && !/^https:\/\//i.test(link)) return fail("PayPal link must start with https://");
         await store.setJSON("settings", {
@@ -453,6 +477,11 @@ export default async (req) => {
       u.crates = u.crates || [];
       for (const [id, n] of Object.entries(vp.dailyCrates || {}))
         for (let i = 0; i < n; i++) u.crates.push({ uid: randomBytes(6).toString("hex"), caseId: id });
+      if (u.vipBonus) {
+        for (const [id, n] of Object.entries(vp.onceCrates || {}))
+          for (let i = 0; i < n; i++) u.crates.push({ uid: randomBytes(6).toString("hex"), caseId: id });
+        u.balance += vp.onceShards || 0; u.vipBonus = false;
+      }
       u.balance += vp.dailyShards || 0; u.lastVip = now;
       await putUser(u);
       return json({ balance: u.balance, crates: u.crates, nextVipAt: now + DAY });
